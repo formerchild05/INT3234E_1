@@ -6,6 +6,7 @@ CAMEF_fix là bản chạy local của **CAMEF-return Full** dùng trong báo c�
 
 | Bạn muốn làm gì? | Dùng file nào? |
 |---|---|
+| Tạo chuỗi OHLC return từ CSV giá | [`tools/build_return_series.py`](tools/build_return_series.py) |
 | Kiểm tra dữ liệu có đọc được và chia đúng tập | [`CAMEF/train.py --check-data`](CAMEF/train.py) |
 | Tạo checkpoint MOMENT từ một file chuỗi | [`CAMEF/model/pretrain_moment.py`](CAMEF/model/pretrain_moment.py) |
 | Huấn luyện CAMEF-return Full | [`CAMEF/train.py`](CAMEF/train.py) |
@@ -62,6 +63,19 @@ Khi tạo model, script ưu tiên các snapshot local trong `dataset/.model_cach
 CSV chuỗi có các cột `date,date_int,Open,High,Low,Close`. Mỗi thư mục sự kiện chứa bản tóm tắt thật và các file `*_report_sentN.txt`, là các phiên bản counterfactual dùng trong contrastive loss.
 
 Có thể chỉ định đường dẫn bằng `--event-dir` và `--return-csv`. `train.py` và `test.py` kiểm tra SHA-256 của CSV INDU return cuối kỳ và kiểm tra số mẫu theo split. Để tái lập báo cáo, dùng đúng tập văn bản ở bảng trên. Bản export `dataset_clean` lấy văn bản từ working đã bổ sung sự kiện. Khi dùng bản đó ở H35, loader đếm được `486/224/178` và dừng vì số mẫu khác protocol cuối kỳ.
+
+### Tự tạo CSV return từ CSV giá INDU
+
+Dùng [`build_return_series.py`](tools/build_return_series.py) nếu bạn có CSV giá gốc và muốn tạo lại file return. Ví dụ này lưu kết quả vào `CAMEF_fix/outputs/build_indu/`.
+
+```bash
+python CAMEF_fix/tools/build_return_series.py \
+  --input dataset/time-sersseries/INDU.csv \
+  --clean-output-dir CAMEF_fix/outputs/build_indu/price \
+  --output-dir CAMEF_fix/outputs/build_indu/return
+```
+
+Script bỏ các dòng trùng hoàn toàn và các dòng có OHLC không dương, rồi tính `X[t] / Close[t-1] - 1` cho từng kênh. Kết quả gồm CSV giá sạch trong `price/`, CSV return trong `return/` và `INDU_return_manifest.json` ghi số dòng cùng mã SHA-256. Có thể truyền file `return/INDU.csv` vào `pretrain_moment.py` bằng `--csv` hoặc vào `train.py` bằng `--return-csv`.
 
 ### Kiểm tra dữ liệu trước khi train
 
@@ -141,6 +155,7 @@ Kết quả mặc định nằm trong thư mục `evaluation_*` cạnh checkpoin
 
 | File | Vai trò |
 |---|---|
+| [`tools/build_return_series.py`](tools/build_return_series.py) | Làm sạch CSV giá và chuyển bốn kênh OHLC thành return với Close của dòng trước. |
 | [`CAMEF/data/dataloader.py`](CAMEF/data/dataloader.py) | Mở file văn bản và CSV, tìm mốc thời gian sự kiện, lấy cửa sổ trước và sau mốc đó. Nó đưa các mẫu vào batch để model xử lý. |
 | [`CAMEF/model/pretrain_moment.py`](CAMEF/model/pretrain_moment.py) | Huấn luyện riêng bộ mã hóa chuỗi MOMENT. Cho file CSV vào, nhận checkpoint MOMENT để dùng ở bước train CAMEF. |
 | [`CAMEF/model/CAMEF.py`](CAMEF/model/CAMEF.py) | Chứa model Full. RoBERTa đọc văn bản, MOMENT đọc chuỗi, fusion ghép hai biểu diễn, GPT-2 và lớp đầu ra tạo dự báo. File cũng chứa contrastive loss và các hàm train, validation, lưu và nạp model. |
